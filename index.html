@@ -336,6 +336,67 @@
           </div>
         </div>
 
+        <!-- Sezione Grafico Reale MT5 (Linee & Indicatori) -->
+        <div id="mt5RealChartSection" class="bg-[#0b0f17] border border-[#2a3956] rounded-xl p-3.5 sm:p-4 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h3 class="text-xs sm:text-sm font-bold text-white">
+                  Grafico Reale MT5 (Linee &amp; Indicatori)
+                </h3>
+                <span id="mt5ShotStatusBadge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
+                  Anteprima Locale / Bridge
+                </span>
+              </div>
+              <p id="mt5ShotMetaText" class="text-[11px] font-mono text-slate-400 mt-0.5 tabular-nums">
+                Template MT5 · Canali Dinamici · Pallini HTF · THV Trend · Agg: --:--:--
+              </p>
+            </div>
+
+            <!-- Selettore Rapido Timeframe Screenshot (D1 / H4 / H1) + Azioni -->
+            <div class="flex flex-wrap items-center gap-1.5">
+              <div class="inline-flex rounded-lg bg-[#111827] p-0.5 border border-[#283652]">
+                <button type="button" data-shot-tf="D1" class="mt5-shot-tf-btn px-2.5 py-1 rounded-md text-[11px] font-mono font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40 transition">
+                  D1
+                </button>
+                <button type="button" data-shot-tf="H4" class="mt5-shot-tf-btn px-2.5 py-1 rounded-md text-[11px] font-mono font-semibold text-slate-400 hover:text-white transition">
+                  H4
+                </button>
+                <button type="button" data-shot-tf="H1" class="mt5-shot-tf-btn px-2.5 py-1 rounded-md text-[11px] font-mono font-semibold text-slate-400 hover:text-white transition">
+                  H1
+                </button>
+              </div>
+
+              <label class="cursor-pointer px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 transition">
+                📷 Carica PNG/JPG
+                <input id="mt5LocalShotInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+              </label>
+
+              <button id="btnOpenLightbox" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 transition">
+                ⛶ Schermo Intero
+              </button>
+            </div>
+          </div>
+
+          <!-- Area Immagine Screenshot Reale MT5 -->
+          <div class="relative bg-[#111827] border border-[#233048] rounded-xl overflow-hidden min-h-[210px] sm:min-h-[260px] flex items-center justify-center">
+            <img
+              id="mt5RealChartImg"
+              alt="Screenshot Grafico Reale MT5 con Linee e Indicatori"
+              class="w-full max-h-[420px] object-contain hidden cursor-zoom-in"
+              onclick="openMt5Lightbox()"
+            />
+            <div id="mt5ShotPlaceholder" class="p-6 text-center space-y-2 max-w-lg">
+              <div class="text-xs font-mono font-semibold text-amber-300">
+                Nessuno screenshot MT5 ricevuto per questo asset / timeframe
+              </div>
+              <p class="text-[11px] text-slate-400 leading-relaxed">
+                Puoi testare subito caricando uno screenshot reale da MT5 con <strong class="text-slate-200">Carica PNG/JPG</strong> oppure collegare il Bridge JSON/MT5 che invia <code class="text-emerald-300">screenshots: { D1, H4, H1 }</code> o <code class="text-emerald-300">chartImage</code>.
+              </p>
+            </div>
+          </div>
+        </div>
+
         <!-- Dati Tecnici & Stato Caccia / Trade -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
           <div class="bg-[#151e31] border border-[#233048] rounded-xl p-3.5 space-y-1.5">
@@ -437,6 +498,35 @@
     </div>
   </div>
 
+  <!-- Lightbox Schermo Intero Screenshot MT5 -->
+  <div id="mt5LightboxModal" class="fixed inset-0 z-[60] hidden bg-black/90 backdrop-blur-xs p-3 sm:p-6 flex flex-col justify-between">
+    <div class="flex items-center justify-between gap-3 bg-[#111827]/95 border border-[#2a3956] rounded-xl px-4 py-2.5">
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <span id="lightboxTitleText" class="text-xs sm:text-sm font-bold font-mono text-white">
+          MT5 Screenshot · GBPUSD [D1]
+        </span>
+        <span id="lightboxSubText" class="text-[11px] font-mono text-slate-400 tabular-nums">
+          Linee, Canali &amp; Indicatori
+        </span>
+      </div>
+      <button id="btnCloseLightbox" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-white border border-slate-600 transition">
+        ✕ Chiudi Schermo Intero
+      </button>
+    </div>
+
+    <div class="flex-1 my-3 flex items-center justify-center overflow-auto">
+      <img
+        id="mt5LightboxImg"
+        alt="Ingrandimento Grafico Reale MT5"
+        class="max-w-full max-h-[82vh] object-contain rounded-xl border border-[#2a3956] shadow-2xl"
+      />
+    </div>
+
+    <div class="text-center text-[11px] font-mono text-slate-400">
+      Suggerimento: su smartphone puoi ruotare lo schermo in orizzontale per ispezionare meglio indicatori, canali e pallini.
+    </div>
+  </div>
+
   <script>
     // =========================================================================
     // 1. DEFINIZIONE DEI 18 ASSET FOREX E STATO INIZIALE DEL TERMINALE
@@ -487,6 +577,7 @@
       modal: {
         symbol: null,
         tf: 'DAILY',
+        shotTf: 'D1', // 'D1' | 'H4' | 'H1'
       },
     };
 
@@ -676,6 +767,17 @@
             DAILY: d1State,
             H4: h4State,
             H1: h1State,
+          },
+          // Struttura pronta per URL o Base64 inviati da MT5/Bridge (es. "data:image/png;base64,..." o "https://...")
+          screenshots: {
+            D1: null,
+            H4: null,
+            H1: null,
+          },
+          screenshotMeta: {
+            D1: { updatedAt: '--:--:--', template: 'Cerviero_D1.tpl', source: 'In attesa MT5' },
+            H4: { updatedAt: '--:--:--', template: 'Cerviero_H4.tpl', source: 'In attesa MT5' },
+            H1: { updatedAt: '--:--:--', template: 'Cerviero_H1.tpl', source: 'In attesa MT5' },
           },
           series,
           hunt,
@@ -1071,13 +1173,104 @@
     function openAssetDetail(symbol, tf = 'DAILY') {
       appState.modal.symbol = symbol;
       appState.modal.tf = tf;
+      appState.modal.shotTf = tf === 'DAILY' ? 'D1' : tf;
       document.getElementById('assetDetailModal').classList.remove('hidden');
       renderModalContent();
     }
 
     function closeAssetDetail() {
       appState.modal.symbol = null;
+      closeMt5Lightbox();
       document.getElementById('assetDetailModal').classList.add('hidden');
+    }
+
+    function normalizeShotTfKey(rawTf) {
+      const upper = String(rawTf || 'H4').toUpperCase();
+      if (upper === 'DAILY' || upper === 'D1') return 'D1';
+      if (upper === 'H1') return 'H1';
+      return 'H4';
+    }
+
+    function resolveAssetScreenshotSource(asset, shotTf) {
+      if (!asset || !asset.screenshots) return null;
+      const direct = asset.screenshots[shotTf];
+      if (typeof direct === 'string' && direct.trim().length > 0) {
+        const trimmed = direct.trim();
+        if (trimmed.startsWith('data:image/') || trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('/') || trimmed.startsWith('./')) {
+          return trimmed;
+        }
+        // Se MQL5 invia una stringa Base64 pura senza prefisso data URI
+        return `data:image/png;base64,${trimmed}`;
+      }
+      return null;
+    }
+
+    function renderMt5RealChartPanel(asset) {
+      const shotTf = appState.modal.shotTf || 'D1';
+      const imgEl = document.getElementById('mt5RealChartImg');
+      const placeholderEl = document.getElementById('mt5ShotPlaceholder');
+      const statusBadge = document.getElementById('mt5ShotStatusBadge');
+      const metaText = document.getElementById('mt5ShotMetaText');
+      const openBtn = document.getElementById('btnOpenLightbox');
+
+      document.querySelectorAll('.mt5-shot-tf-btn').forEach((btn) => {
+        const isSelected = btn.dataset.shotTf === shotTf;
+        btn.className = isSelected
+          ? 'mt5-shot-tf-btn px-2.5 py-1 rounded-md text-[11px] font-mono font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40 transition'
+          : 'mt5-shot-tf-btn px-2.5 py-1 rounded-md text-[11px] font-mono font-semibold text-slate-400 hover:text-white transition';
+      });
+
+      const src = resolveAssetScreenshotSource(asset, shotTf);
+      const info = (asset.screenshotMeta && asset.screenshotMeta[shotTf]) || {
+        updatedAt: '--:--:--',
+        template: 'Template MT5',
+        source: 'In attesa MT5',
+      };
+
+      metaText.textContent = `${asset.symbol} [${shotTf}] · ${info.template} · ${info.source} · Agg: ${info.updatedAt}`;
+
+      if (src) {
+        imgEl.onload = () => {
+          imgEl.classList.remove('hidden');
+          placeholderEl.classList.add('hidden');
+          statusBadge.textContent = `LIVE MT5 · ${shotTf}`;
+          statusBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/35';
+          openBtn.disabled = false;
+        };
+        imgEl.onerror = () => {
+          imgEl.classList.add('hidden');
+          placeholderEl.classList.remove('hidden');
+          statusBadge.textContent = 'ERRORE IMMAGINE';
+          statusBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/35';
+          openBtn.disabled = true;
+        };
+        imgEl.src = src;
+      } else {
+        imgEl.removeAttribute('src');
+        imgEl.classList.add('hidden');
+        placeholderEl.classList.remove('hidden');
+        statusBadge.textContent = `ATTESA SCREENSHOT ${shotTf}`;
+        statusBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700';
+        openBtn.disabled = true;
+      }
+    }
+
+    function openMt5Lightbox() {
+      const asset = appState.assets.find((a) => a.symbol === appState.modal.symbol);
+      if (!asset) return;
+      const shotTf = appState.modal.shotTf || 'D1';
+      const src = resolveAssetScreenshotSource(asset, shotTf);
+      if (!src) return;
+
+      document.getElementById('lightboxTitleText').textContent = `MT5 Screenshot · ${asset.symbol} [${shotTf}]`;
+      document.getElementById('lightboxSubText').textContent =
+        (asset.screenshotMeta && asset.screenshotMeta[shotTf] && asset.screenshotMeta[shotTf].template) || 'Linee & Indicatori';
+      document.getElementById('mt5LightboxImg').src = src;
+      document.getElementById('mt5LightboxModal').classList.remove('hidden');
+    }
+
+    function closeMt5Lightbox() {
+      document.getElementById('mt5LightboxModal').classList.add('hidden');
     }
 
     function renderModalContent() {
@@ -1130,6 +1323,7 @@
       }
 
       drawDetailChart(asset, tf);
+      renderMt5RealChartPanel(asset);
     }
 
     function drawDetailChart(asset, tf) {
@@ -1338,61 +1532,57 @@
       renderAll();
     }
 
-    function tickSimulation() {
-      if (!appState.stream.running) return;
+    function applyScreenshotEntry(rawSymbol, rawTf, imageData, sourceLabel = 'Bridge MT5', templateLabel = 'Template MT5') {
+      if (!imageData) return;
+      const sym = String(rawSymbol || '').toUpperCase().trim();
+      const asset = appState.assets.find((a) => a.symbol === sym);
+      if (!asset) return;
 
-      // Micro-movimento realistico su alcuni asset e aggiornamento P&L posizioni aperte
-      for (let i = 0; i < 4; i++) {
-        const asset = appState.assets[Math.floor(Math.random() * appState.assets.length)];
-        const deltaPips = (Math.random() - 0.5) * 3.5;
-        asset.price = Math.max(0.0001, asset.price + deltaPips * asset.pip);
-        asset.timeframes.H1.close = asset.price;
-
-        const lastCandle = asset.series.H1.candles[asset.series.H1.candles.length - 1];
-        if (lastCandle) {
-          lastCandle.close = asset.price;
-          lastCandle.high = Math.max(lastCandle.high, asset.price);
-          lastCandle.low = Math.min(lastCandle.low, asset.price);
-        }
-
-        if (asset.trade && asset.trade.open) {
-          const pipsFromEntry = (asset.price - asset.trade.entry) / asset.pip;
-          const dirMult = asset.trade.side === 'BUY' ? 1 : -1;
-          asset.trade.pnl = Number((pipsFromEntry * dirMult * 0.10).toFixed(2));
-        }
-      }
-
-      // Ogni tanto genera un nuovo segnale / rottura
-      if (Math.random() < 0.35) {
-        triggerSimulatedBreakout();
-      } else {
-        renderAll();
-      }
-    }
-
-    async function pollExternalEndpoint() {
-      if (!appState.stream.running || appState.stream.mode !== 'ENDPOINT') return;
-      const url = appState.stream.endpointUrl.trim();
-      if (!url) {
-        setStreamBadge('SIMULAZIONE LIVE (URL VUOTO)', 'AMBER');
-        tickSimulation();
-        return;
-      }
-
-      try {
-        const res = await fetch(url, { cache: 'no-store' });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        ingestPayloadData(data);
-        setStreamBadge('BRIDGE MT5 / JSON CONNESSO', 'EMERALD');
-      } catch (err) {
-        setStreamBadge('FALLBACK SIMULAZIONE (OFFLINE)', 'AMBER');
-        tickSimulation();
-      }
+      const shotKey = normalizeShotTfKey(rawTf);
+      asset.screenshots[shotKey] = String(imageData).trim();
+      asset.screenshotMeta[shotKey] = {
+        updatedAt: formatNowClock(),
+        template: templateLabel || 'Template MT5',
+        source: sourceLabel,
+      };
     }
 
     function ingestPayloadData(data) {
       if (!data) return;
+
+      // Supporta formato oggetto per simbolo: { assets: { EURUSD: { screenshots: { D1, H4, H1 }, chartImage, tf, price } } }
+      if (data.assets && typeof data.assets === 'object' && !Array.isArray(data.assets)) {
+        Object.entries(data.assets).forEach(([symKey, entry]) => {
+          if (!entry || typeof entry !== 'object') return;
+          const sym = String(entry.symbol || symKey).toUpperCase();
+          const asset = appState.assets.find((a) => a.symbol === sym);
+          if (!asset) return;
+
+          if (typeof entry.price === 'number' && !Number.isNaN(entry.price)) {
+            asset.price = entry.price;
+          }
+          if (entry.screenshots && typeof entry.screenshots === 'object') {
+            ['D1', 'H4', 'H1'].forEach((k) => {
+              if (entry.screenshots[k]) {
+                applyScreenshotEntry(sym, k, entry.screenshots[k], 'Bridge MT5 JSON', entry.template || `Cerviero_${k}.tpl`);
+              }
+            });
+          }
+          if (entry.chartImage) {
+            applyScreenshotEntry(sym, entry.tf || 'H4', entry.chartImage, 'Bridge MT5 JSON', entry.template || 'Template MT5');
+          }
+        });
+      }
+
+      // Supporta screenshot singoli o array: { screenshots: [{ symbol, tf, image, template }] } oppure alert con screenshot/chartImage
+      if (Array.isArray(data.screenshots)) {
+        data.screenshots.forEach((s) => {
+          if (s && s.symbol && (s.image || s.url || s.base64)) {
+            applyScreenshotEntry(s.symbol, s.tf || 'H4', s.image || s.url || s.base64, 'Bridge MT5', s.template || 'Template MT5');
+          }
+        });
+      }
+
       if (Array.isArray(data.alerts)) {
         data.alerts.slice().reverse().forEach((raw) => {
           const sym = String(raw.symbol || 'EURUSD').toUpperCase();
@@ -1403,6 +1593,10 @@
           const asset = appState.assets.find((a) => a.symbol === sym);
           if (asset && raw.close) {
             asset.price = Number(raw.close) || asset.price;
+          }
+          const shotData = raw.chartImage || raw.screenshot || raw.imageUrl || null;
+          if (shotData) {
+            applyScreenshotEntry(sym, tf, shotData, 'Alert MT5', raw.template || `Cerviero_${tf}.tpl`);
           }
           appState.alerts.unshift({
             id: `imp-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`,
@@ -1553,8 +1747,38 @@
       document.querySelectorAll('.modal-tf-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           appState.modal.tf = btn.dataset.modalTf;
+          appState.modal.shotTf = btn.dataset.modalTf === 'DAILY' ? 'D1' : btn.dataset.modalTf;
           renderModalContent();
         });
+      });
+
+      document.querySelectorAll('.mt5-shot-tf-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          appState.modal.shotTf = btn.dataset.shotTf;
+          const asset = appState.assets.find((a) => a.symbol === appState.modal.symbol);
+          if (asset) renderMt5RealChartPanel(asset);
+        });
+      });
+
+      document.getElementById('mt5LocalShotInput').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        const asset = appState.assets.find((a) => a.symbol === appState.modal.symbol);
+        if (!file || !asset) return;
+
+        const reader = new FileReader();
+        reader.onload = () => {
+          const shotTf = appState.modal.shotTf || 'D1';
+          applyScreenshotEntry(asset.symbol, shotTf, String(reader.result || ''), `File Locale (${file.name})`, 'Template MT5');
+          renderMt5RealChartPanel(asset);
+        };
+        reader.readAsDataURL(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('btnOpenLightbox').addEventListener('click', openMt5Lightbox);
+      document.getElementById('btnCloseLightbox').addEventListener('click', closeMt5Lightbox);
+      document.getElementById('mt5LightboxModal').addEventListener('click', (e) => {
+        if (e.target.id === 'mt5LightboxModal') closeMt5Lightbox();
       });
 
       window.addEventListener('resize', () => {
