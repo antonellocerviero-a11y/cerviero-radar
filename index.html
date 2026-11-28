@@ -1854,5 +1854,73 @@
       restartLoop();
     });
   </script>
+<script>
+(function () {
+  const FIREBASE_LIVE_URL = "https://cerviero-f3ce0-default-rtdb.europe-west1.firebasedatabase.app/cerviero_live.json";
+
+  // Forza l'URL corretto di Firebase se manca o punta a 127.0.0.1 / Https maiuscolo / senza .json
+  function normalizeFirebaseUrl(raw) {
+    let u = (raw || "").trim();
+    u = u.replace(/^https?:\/\//i, (m) => m.toLowerCase());
+    if (!u || u.includes("127.0.0.1") || u.includes("45.136.18.44")) {
+      return FIREBASE_LIVE_URL;
+    }
+    if (u.includes("firebasedatabase.app") && !u.endsWith(".json")) {
+      u = u.replace(/\/+$/, "") + ".json";
+    }
+    return u;
+  }
+
+  // Cerca l'input URL nella modale e imposta il valore predefinito
+  function applyDefaultUrlToInputs() {
+    const inputs = document.querySelectorAll('input[type="text"], input[type="url"], input:not([type])');
+    inputs.forEach((inp) => {
+      const val = (inp.value || "").trim();
+      const ph = (inp.placeholder || "").toLowerCase();
+      if (val.includes("127.0.0.1") || val.includes("45.136.18.44") || val.includes("firebasedatabase.app") || ph.includes("json") || ph.includes("endpoint")) {
+        inp.value = normalizeFirebaseUrl(val);
+        inp.dispatchEvent(new Event("input", { bubbles: true }));
+        inp.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    });
+  }
+
+  // Chiude la finestra modale quando si clicca "Salva Configurazione"
+  document.addEventListener("click", function (ev) {
+    const btn = ev.target.closest("button");
+    if (!btn) return;
+    const txt = (btn.textContent || "").trim().toLowerCase();
+    if (txt.includes("salva configurazione")) {
+      applyDefaultUrlToInputs();
+      setTimeout(() => {
+        const closeBtn = Array.from(document.querySelectorAll("button")).find(
+          (b) => (b.textContent || "").toLowerCase().includes("chiudi")
+        );
+        if (closeBtn) closeBtn.click();
+      }, 120);
+    }
+  }, true);
+
+  // Normalizza il payload di /cerviero_live.json per compatibilità con la dashboard
+  window.normalizeCervieroFirebasePayload = function (data) {
+    if (!data || typeof data !== "object") return null;
+    const ts = typeof data.updatedAt === "object" && data.updatedAt !== null
+      ? (data.updatedAt.ts || "")
+      : (data.updatedAt || "");
+    const assetsArr = Array.isArray(data.assets)
+      ? data.assets.filter(Boolean)
+      : Object.values(data.assets || {}).filter(Boolean);
+
+    return {
+      updatedAt: ts,
+      account: data.account || { balance: 0, equity: 0, floating: 0 },
+      assets: assetsArr
+    };
+  };
+
+  window.addEventListener("DOMContentLoaded", applyDefaultUrlToInputs);
+  setTimeout(applyDefaultUrlToInputs, 500);
+})();
+</script>
 </body>
 </html>
