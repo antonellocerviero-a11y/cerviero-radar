@@ -1888,40 +1888,14 @@
     };
   };
 
-  function syncModalFields() {
-    const selects = document.querySelectorAll("select");
-    selects.forEach((sel) => {
-      const opts = Array.from(sel.options || []);
-      const bridgeOpt = opts.find((o) =>
-        (o.textContent || "").toLowerCase().includes("bridge") ||
-        (o.textContent || "").toLowerCase().includes("endpoint") ||
-        (o.value || "").toLowerCase().includes("bridge") ||
-        (o.value || "").toLowerCase().includes("endpoint")
-      );
-      if (bridgeOpt && sel.value !== bridgeOpt.value) {
-        sel.value = bridgeOpt.value;
-        sel.dispatchEvent(new Event("change", { bubbles: true }));
-      }
-    });
-
-    const inputs = document.querySelectorAll('input[type="text"], input[type="url"], input:not([type])');
-    inputs.forEach((inp) => {
-      const val = (inp.value || "").trim();
-      const ph = (inp.placeholder || "").toLowerCase();
-      if (val.includes("127.0.0.1") || val.includes("45.136.18.44") || val.includes("firebasedatabase.app") || ph.includes("json") || ph.includes("endpoint")) {
-        inp.value = FIREBASE_LIVE_URL;
-        inp.dispatchEvent(new Event("input", { bubbles: true }));
-        inp.dispatchEvent(new Event("change", { bubbles: true }));
-      }
-    });
-  }
-
   function applyPayloadToApp(rawJson) {
     const norm = window.normalizeCervieroFirebasePayload(rawJson);
     if (!norm) return;
 
     if (typeof window.ingestPayloadData === "function") {
-      window.ingestPayloadData(norm);
+      try {
+        window.ingestPayloadData(norm);
+      } catch (e) {}
     }
 
     if (typeof window.appState === "object" && window.appState !== null) {
@@ -1936,24 +1910,40 @@
         window.appState.updatedAt = norm.updatedAt;
       }
       if (typeof window.renderAll === "function") {
-        window.renderAll();
+        try {
+          window.renderAll();
+        } catch (e) {}
       }
     }
   }
 
-  async function pollFirebaseDirect() {
+  // Definisce pollExternalEndpoint per evitare ReferenceError e leggere direttamente Firebase
+  window.pollExternalEndpoint = async function () {
     try {
-      const url = normalizeFirebaseUrl(FIREBASE_LIVE_URL);
-      const res = await fetch(url + (url.includes("?") ? "&" : "?") + "t=" + Date.now(), {
+      const inputs = Array.from(document.querySelectorAll('input[type="text"], input[type="url"], input:not([type])'));
+      const urlInput = inputs.find((inp) => {
+        const v = (inp.value || "").toLowerCase();
+        const p = (inp.placeholder || "").toLowerCase();
+        return v.includes("firebase") || v.includes("127.0.0.1") || v.includes("45.136.18.44") || p.includes("json") || p.includes("endpoint");
+      });
+      const targetUrl = normalizeFirebaseUrl(urlInput ? urlInput.value : FIREBASE_LIVE_URL);
+      if (urlInput) urlInput.value = targetUrl;
+
+      const res = await fetch(targetUrl + (targetUrl.includes("?") ? "&" : "?") + "t=" + Date.now(), {
         cache: "no-store"
       });
       if (!res.ok) return;
       const json = await res.json();
       applyPayloadToApp(json);
     } catch (e) {
-      // Mantiene l'ultimo stato valido senza interrompere il loop
+      // Mantiene l'ultimo stato valido
     }
-  }
+  };
+
+  // Definisce tickSimulation così il loop principale non lancia ReferenceError e usa Firebase
+  window.tickSimulation = function () {
+    window.pollExternalEndpoint();
+  };
 
   document.addEventListener("click", function (ev) {
     const btn = ev.target.closest("button");
@@ -1961,8 +1951,7 @@
     const txt = (btn.textContent || "").trim().toLowerCase();
     if (txt.includes("salva configurazione")) {
       ev.preventDefault();
-      syncModalFields();
-      pollFirebaseDirect();
+      window.pollExternalEndpoint();
       const closeBtn = Array.from(document.querySelectorAll("button")).find(
         (b) => (b.textContent || "").toLowerCase().includes("chiudi")
       );
@@ -1970,17 +1959,10 @@
     }
   }, true);
 
-  function startDirectFirebaseLoop() {
-    syncModalFields();
-    pollFirebaseDirect();
-    setInterval(pollFirebaseDirect, POLL_MS);
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => setTimeout(startDirectFirebaseLoop, 300));
-  } else {
-    setTimeout(startDirectFirebaseLoop, 300);
-  }
+  setTimeout(() => {
+    window.pollExternalEndpoint();
+    setInterval(window.pollExternalEndpoint, POLL_MS);
+  }, 400);
 })();
 </script>
 
