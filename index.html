@@ -1,0 +1,1634 @@
+<!DOCTYPE html>
+<html lang="it" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cerviero Live Radar — Daily / H4 / H1 Multi-Asset Monitor</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            terminal: {
+              bg: '#0b0f17',
+              panel: '#111827',
+              card: '#151e31',
+              border: '#233048',
+              muted: '#64748b',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      background-color: #0b0f17;
+      color: #f1f5f9;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    /* Scrollbar discreta in stile terminale */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0f17;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #24324c;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334669;
+    }
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.25); opacity: 0.7; }
+    }
+    .live-pulse {
+      animation: pulseDot 1.8s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="bg-[#0b0f17] text-slate-100 min-h-screen flex flex-col selection:bg-emerald-500/30 selection:text-emerald-200">
+  <!-- Barra Superiore Terminale -->
+  <header class="sticky top-0 z-30 bg-[#111827]/95 backdrop-blur border-b border-[#233048] px-3 sm:px-6 py-3">
+    <div class="max-w-[1680px] mx-auto flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <!-- Identità Terminale & Stato Connessione -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500/20 via-amber-500/15 to-rose-500/20 border border-emerald-400/30 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 12h4l3-8 4 16 3-8h4" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">
+                Cerviero Live Radar
+              </h1>
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                DAILY / H4 / H1 MULTI-ASSET MONITOR
+              </span>
+              <span class="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 border border-slate-700">
+                AutoTrader v3.00 · Magic 20261124
+              </span>
+            </div>
+            <p class="text-xs text-slate-400 mt-0.5">
+              18 Valute FX · Conto Demo $3.000 · Rischio Controllato (0.01–0.02 Lotti · Target 3.5%/mese Axi Select)
+            </p>
+          </div>
+        </div>
+
+        <!-- Badge Stato Stream -->
+        <div class="flex items-center gap-2">
+          <span id="streamStatusBadge" class="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg text-xs font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 live-pulse"></span>
+            <span id="streamStatusText">SIMULAZIONE LIVE ATTIVA</span>
+          </span>
+          <span id="lastUpdateLabel" class="text-[11px] font-mono text-slate-400 tabular-nums hidden md:inline">
+            Agg: --:--:--
+          </span>
+        </div>
+      </div>
+
+      <!-- Controlli Rapidi Terminale -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnToggleStream" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 transition flex items-center gap-1.5">
+          <span id="toggleStreamIcon">⏸</span>
+          <span id="toggleStreamLabel">Pausa Live</span>
+        </button>
+        <button id="btnSimulateBreakout" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm shadow-emerald-950/60 transition flex items-center gap-1.5">
+          <span>⚡</span>
+          <span>Simula Rottura</span>
+        </button>
+        <button id="btnOpenBridgeModal" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 transition flex items-center gap-1.5">
+          <span>🔌</span>
+          <span>Bridge MT5 / JSON</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Riepilogo KPI in Tempo Reale -->
+  <section class="max-w-[1680px] w-full mx-auto px-3 sm:px-6 pt-4">
+    <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2.5 sm:gap-3">
+      <div class="bg-[#111827] border border-[#233048] rounded-xl p-3">
+        <div class="text-[11px] uppercase tracking-wider text-slate-400 font-medium">Valute Monitorate</div>
+        <div class="mt-1 flex items-baseline justify-between">
+          <span id="kpiTotalAssets" class="text-xl font-bold font-mono tabular-nums text-white">18</span>
+          <span class="text-[11px] font-mono text-slate-400">D1 · H4 · H1</span>
+        </div>
+      </div>
+
+      <div class="bg-[#111827] border border-[#233048] rounded-xl p-3">
+        <div class="text-[11px] uppercase tracking-wider text-slate-400 font-medium">Rotture / Pallini HTF</div>
+        <div class="mt-1 flex items-baseline justify-between">
+          <span id="kpiActiveSignals" class="text-xl font-bold font-mono tabular-nums text-emerald-400">0</span>
+          <span id="kpiBullBearSplit" class="text-[11px] font-mono text-slate-400 tabular-nums">0B / 0S</span>
+        </div>
+      </div>
+
+      <div class="bg-[#111827] border border-[#233048] rounded-xl p-3">
+        <div class="text-[11px] uppercase tracking-wider text-slate-400 font-medium">Caccia H1 in Corso</div>
+        <div class="mt-1 flex items-baseline justify-between">
+          <span id="kpiActiveHunts" class="text-xl font-bold font-mono tabular-nums text-amber-400">0</span>
+          <span class="text-[11px] font-mono text-amber-300/80">Finestra LTF</span>
+        </div>
+      </div>
+
+      <div class="bg-[#111827] border border-[#233048] rounded-xl p-3">
+        <div class="text-[11px] uppercase tracking-wider text-slate-400 font-medium">Trade Aperti</div>
+        <div class="mt-1 flex items-baseline justify-between">
+          <span id="kpiOpenTrades" class="text-xl font-bold font-mono tabular-nums text-sky-400">0</span>
+          <span id="kpiFloatingPnl" class="text-xs font-mono font-semibold tabular-nums text-emerald-400">+$0.00</span>
+        </div>
+      </div>
+
+      <div class="bg-[#111827] border border-[#233048] rounded-xl p-3">
+        <div class="text-[11px] uppercase tracking-wider text-slate-400 font-medium">Equità Demo ($3k)</div>
+        <div class="mt-1 flex items-baseline justify-between">
+          <span id="kpiEquity" class="text-lg sm:text-xl font-bold font-mono tabular-nums text-white">$3,000.00</span>
+          <span id="kpiMonthPct" class="text-xs font-mono tabular-nums text-emerald-400">+0.00%</span>
+        </div>
+      </div>
+
+      <div class="bg-[#111827] border border-[#233048] rounded-xl p-3">
+        <div class="text-[11px] uppercase tracking-wider text-slate-400 font-medium">Target Mensile (3.5%)</div>
+        <div class="mt-1 flex items-baseline justify-between">
+          <span class="text-lg sm:text-xl font-bold font-mono tabular-nums text-slate-200">+$105.00</span>
+          <span id="kpiTargetProgress" class="text-xs font-mono tabular-nums text-amber-300">0%</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Barra Filtri & Selezione Vista -->
+  <section class="max-w-[1680px] w-full mx-auto px-3 sm:px-6 pt-3">
+    <div class="bg-[#111827] border border-[#233048] rounded-xl p-3 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+      <!-- Ricerca & Filtro Stato -->
+      <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1">
+        <div class="relative w-full sm:w-56">
+          <input
+            id="searchAssetInput"
+            type="text"
+            placeholder="Cerca valuta (es. GBPUSD)..."
+            class="w-full bg-[#0b0f17] border border-[#283652] focus:border-emerald-500/60 focus:outline-none rounded-lg pl-8 pr-3 py-1.5 text-xs font-mono text-slate-100 placeholder-slate-500"
+          />
+          <span class="absolute left-2.5 top-2 text-slate-500 text-xs">🔍</span>
+        </div>
+
+        <div id="statusFilterGroup" class="flex items-center gap-1.5 flex-wrap">
+          <button type="button" data-filter="ALL" class="filter-btn active px-2.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 transition">
+            Tutti (18)
+          </button>
+          <button type="button" data-filter="SIGNAL" class="filter-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#0b0f17] hover:bg-slate-800 text-slate-300 border border-[#283652] transition">
+            Rottura / Pallino Attivo
+          </button>
+          <button type="button" data-filter="HUNT" class="filter-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#0b0f17] hover:bg-slate-800 text-slate-300 border border-[#283652] transition">
+            Caccia H1 in Corso
+          </button>
+          <button type="button" data-filter="TRADE" class="filter-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#0b0f17] hover:bg-slate-800 text-slate-300 border border-[#283652] transition">
+            Trade Aperto
+          </button>
+        </div>
+      </div>
+
+      <!-- Switcher Vista & Legenda Rapida -->
+      <div class="flex flex-wrap items-center justify-between xl:justify-end gap-2.5">
+        <div class="hidden sm:flex items-center gap-3 text-[11px] text-slate-400 mr-1">
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span> Pallino/Bull</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> Pallino/Bear</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> Caccia/Flat</span>
+        </div>
+
+        <div class="inline-flex rounded-lg bg-[#0b0f17] p-0.5 border border-[#283652]">
+          <button id="viewCompactBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 text-white transition">
+            Griglia Compatta
+          </button>
+          <button id="viewDetailedBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-medium text-slate-400 hover:text-white transition">
+            Vista Dettagliata
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Area Principale: Griglia Multi-Asset (Sinistra/Centro) + Feed Rotture Live (Destra) -->
+  <main class="max-w-[1680px] w-full mx-auto px-3 sm:px-6 py-4 flex-1 grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+    <!-- Colonna Griglia Multi-Asset -->
+    <div class="xl:col-span-8 space-y-3">
+      <!-- Intestazione Colonne Griglia -->
+      <div class="flex items-center justify-between text-xs text-slate-400 px-1">
+        <span>Clicca su una valuta o su una cella <strong class="text-slate-200">DAILY / H4 / H1</strong> per ispezionare grafico, livelli e stato caccia</span>
+        <span id="visibleAssetsCounter" class="font-mono tabular-nums">18 / 18 valute</span>
+      </div>
+
+      <!-- Contenitore Matrice / Card -->
+      <div id="assetsGridContainer" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+
+      <!-- Messaggio Nessun Risultato -->
+      <div id="emptyFilterState" class="hidden bg-[#111827] border border-[#233048] rounded-xl p-8 text-center">
+        <p class="text-sm font-medium text-slate-300">Nessuna valuta corrisponde ai filtri selezionati.</p>
+        <p class="text-xs text-slate-400 mt-1">Prova a reimpostare il filtro di stato o a svuotare la ricerca.</p>
+      </div>
+    </div>
+
+    <!-- Colonna Feed Rotture & Segnali in Tempo Reale -->
+    <aside class="xl:col-span-4 bg-[#111827] border border-[#233048] rounded-xl overflow-hidden flex flex-col">
+      <div class="p-3.5 border-b border-[#233048] flex items-center justify-between gap-2">
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 class="text-sm font-bold text-white">Feed Rotture &amp; Segnali</h2>
+            <span id="alertCountBadge" class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 tabular-nums">
+              0
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-0.5">Notifiche stile Cerviero Alert (D1 · H4 · H1)</p>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <select id="feedTfFilter" class="bg-[#0b0f17] border border-[#283652] rounded-lg px-2 py-1 text-[11px] font-mono text-slate-200 focus:outline-none">
+            <option value="ALL">Tutti TF</option>
+            <option value="DAILY">DAILY</option>
+            <option value="H4">H4</option>
+            <option value="H1">H1</option>
+          </select>
+          <button id="btnClearFeed" type="button" title="Svuota feed" class="px-2 py-1 rounded-lg text-[11px] bg-[#0b0f17] hover:bg-slate-800 text-slate-400 hover:text-white border border-[#283652] transition">
+            Pulisci
+          </button>
+        </div>
+      </div>
+
+      <!-- Lista Alert -->
+      <div id="alertsFeedList" class="p-3 space-y-2.5 max-h-[760px] overflow-y-auto"></div>
+    </aside>
+  </main>
+
+  <!-- Modale / Pannello Ispezione Dettaglio Asset (DAILY / H4 / H1) -->
+  <div id="assetDetailModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-xs p-2 sm:p-5 overflow-y-auto">
+    <div class="max-w-4xl mx-auto my-4 bg-[#111827] border border-[#2a3956] rounded-2xl shadow-2xl overflow-hidden">
+      <!-- Header Modale -->
+      <div class="px-4 sm:px-6 py-4 border-b border-[#233048] flex items-center justify-between gap-3 bg-[#151e31]">
+        <div class="flex items-center gap-3 flex-wrap">
+          <span id="modalSymbolTitle" class="text-lg font-bold font-mono text-white">GBPUSD</span>
+          <span id="modalPriceBadge" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-slate-800 text-emerald-300 border border-slate-700 tabular-nums">
+            1.31214
+          </span>
+          <span id="modalSpreadBadge" class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800/80 text-slate-400 border border-slate-700/80 tabular-nums">
+            Spread: 11 pts
+          </span>
+        </div>
+
+        <button id="btnCloseDetailModal" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 transition">
+          ✕ Chiudi
+        </button>
+      </div>
+
+      <!-- Corpo Modale -->
+      <div class="p-4 sm:p-6 space-y-5">
+        <!-- Selettore Timeframe nel Dettaglio -->
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div class="inline-flex rounded-xl bg-[#0b0f17] p-1 border border-[#283652] self-start">
+            <button type="button" data-modal-tf="DAILY" class="modal-tf-btn px-3.5 py-1.5 rounded-lg text-xs font-mono font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 transition">
+              DAILY
+            </button>
+            <button type="button" data-modal-tf="H4" class="modal-tf-btn px-3.5 py-1.5 rounded-lg text-xs font-mono font-semibold text-slate-400 hover:text-white transition">
+              H4
+            </button>
+            <button type="button" data-modal-tf="H1" class="modal-tf-btn px-3.5 py-1.5 rounded-lg text-xs font-mono font-semibold text-slate-400 hover:text-white transition">
+              H1
+            </button>
+          </div>
+
+          <div id="modalTfStatusSummary" class="text-xs font-mono text-slate-300"></div>
+        </div>
+
+        <!-- Grafico Interattivo Candele + Livelli Dinamici + Pallini Swing -->
+        <div class="bg-[#0b0f17] border border-[#233048] rounded-xl p-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-400 mb-2">
+            <span id="modalChartCaption">Struttura Candele · Canale Dinamico (Pivot 20 · Mult 3.0) · Pallini Swing</span>
+            <div class="flex items-center gap-3">
+              <span class="text-emerald-400">● Pallino Verde / Upper</span>
+              <span class="text-rose-400">● Pallino Rosso / Lower</span>
+              <span class="text-amber-300">-- Livello Rottura</span>
+            </div>
+          </div>
+          <div class="relative w-full h-64 sm:h-72">
+            <canvas id="detailChartCanvas"></canvas>
+          </div>
+        </div>
+
+        <!-- Dati Tecnici & Stato Caccia / Trade -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div class="bg-[#151e31] border border-[#233048] rounded-xl p-3.5 space-y-1.5">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400">Segnale &amp; Livello Timeframe</div>
+            <div id="modalSignalText" class="text-sm font-bold text-white">--</div>
+            <div id="modalLevelsText" class="text-xs font-mono text-slate-300 tabular-nums">--</div>
+            <div id="modalCandleTimeText" class="text-[11px] font-mono text-slate-400 tabular-nums">--</div>
+          </div>
+
+          <div class="bg-[#151e31] border border-[#233048] rounded-xl p-3.5 space-y-1.5">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400">Caccia LTF &amp; THV Trend</div>
+            <div id="modalHuntText" class="text-sm font-bold text-amber-300">--</div>
+            <div id="modalThvText" class="text-xs font-mono text-slate-300">--</div>
+            <div id="modalExpiryText" class="text-[11px] font-mono text-slate-400 tabular-nums">--</div>
+          </div>
+
+          <div class="bg-[#151e31] border border-[#233048] rounded-xl p-3.5 space-y-1.5">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400">Posizione / Rischio Demo</div>
+            <div id="modalPositionText" class="text-sm font-bold text-slate-200">--</div>
+            <div id="modalSlTpText" class="text-xs font-mono text-slate-300 tabular-nums">--</div>
+            <div id="modalRiskNoteText" class="text-[11px] text-slate-400">
+              Size contenuta 0.01–0.02 lotti per preservare il margine e puntare al 3.5% mensile.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale Bridge MT5 / Webhook / Import JSON-CSV -->
+  <div id="bridgeModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-xs p-2 sm:p-5 overflow-y-auto">
+    <div class="max-w-2xl mx-auto my-6 bg-[#111827] border border-[#2a3956] rounded-2xl shadow-2xl overflow-hidden">
+      <div class="px-4 sm:px-6 py-4 border-b border-[#233048] flex items-center justify-between bg-[#151e31]">
+        <div>
+          <h2 class="text-base font-bold text-white">Collegamento MT5 / Webhook / Import JSON &amp; CSV</h2>
+          <p class="text-xs text-slate-400">Usa dati simulati live oppure collega un endpoint JSON / importa snapshot dal tuo MT5</p>
+        </div>
+        <button id="btnCloseBridgeModal" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 transition">
+          ✕ Chiudi
+        </button>
+      </div>
+
+      <div class="p-4 sm:p-6 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Modalità Sorgente</label>
+            <select id="bridgeModeSelect" class="w-full bg-[#0b0f17] border border-[#283652] rounded-xl px-3 py-2 text-xs font-mono text-slate-100 focus:outline-none">
+              <option value="SIMULATED">Simulazione Live Realistica (Predefinita)</option>
+              <option value="ENDPOINT">Endpoint JSON / Bridge MT5 (Polling HTTP)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Intervallo Aggiornamento (sec)</label>
+            <input id="bridgeIntervalInput" type="number" min="2" max="120" value="6" class="w-full bg-[#0b0f17] border border-[#283652] rounded-xl px-3 py-2 text-xs font-mono text-slate-100 focus:outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">URL Endpoint JSON / Bridge Locale o VPS</label>
+          <input
+            id="bridgeUrlInput"
+            type="url"
+            placeholder="http://127.0.0.1:8787/cerviero-radar.json"
+            class="w-full bg-[#0b0f17] border border-[#283652] rounded-xl px-3 py-2 text-xs font-mono text-slate-100 placeholder-slate-500 focus:outline-none"
+          />
+          <p id="bridgeFeedbackText" class="text-[11px] text-slate-400 mt-1">
+            Se l'endpoint non è raggiungibile o non è configurato, il radar mantiene automaticamente la simulazione live senza errori.
+          </p>
+        </div>
+
+        <!-- Importazione Rapida JSON o CSV -->
+        <div class="bg-[#0b0f17] border border-[#233048] rounded-xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="text-xs font-semibold text-slate-200">Importa Snapshot JSON o Alert CSV</span>
+            <label class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 cursor-pointer transition">
+              Carica File (.json / .csv)
+              <input id="bridgeFileInput" type="file" accept=".json,.csv,application/json,text/csv" class="hidden" />
+            </label>
+          </div>
+          <textarea
+            id="bridgePayloadTextarea"
+            rows="4"
+            placeholder='Esempio JSON: {"alerts":[{"symbol":"GBPUSD","tf":"DAILY","direction":"SELL","reason":"ROTTURA RIBASSISTA (Pallino Rosso)","close":1.30303,"level":1.30565,"candleTime":"2026-11-27 00:00"}]} oppure CSV: symbol,tf,direction,reason,close,level'
+            class="w-full bg-[#111827] border border-[#283652] rounded-lg p-2.5 text-[11px] font-mono text-slate-200 placeholder-slate-500 focus:outline-none"
+          ></textarea>
+          <div class="flex justify-end gap-2">
+            <button id="btnApplyPayload" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition">
+              Applica Dati al Radar
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-[#233048]">
+          <button id="btnSaveBridgeSettings" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 transition">
+            Salva Configurazione
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. DEFINIZIONE DEI 18 ASSET FOREX E STATO INIZIALE DEL TERMINALE
+    // =========================================================================
+    const FX_18_SYMBOLS = [
+      { symbol: 'EURUSD', digits: 5, basePrice: 1.09478, pip: 0.0001, spread: 9 },
+      { symbol: 'GBPUSD', digits: 5, basePrice: 1.31214, pip: 0.0001, spread: 11 },
+      { symbol: 'USDJPY', digits: 3, basePrice: 151.640, pip: 0.01,   spread: 12 },
+      { symbol: 'USDCAD', digits: 5, basePrice: 1.42514, pip: 0.0001, spread: 14 },
+      { symbol: 'AUDUSD', digits: 5, basePrice: 0.65320, pip: 0.0001, spread: 12 },
+      { symbol: 'AUDCAD', digits: 5, basePrice: 0.93085, pip: 0.0001, spread: 16 },
+      { symbol: 'AUDJPY', digits: 3, basePrice: 99.045,  pip: 0.01,   spread: 15 },
+      { symbol: 'EURGBP', digits: 5, basePrice: 0.83430, pip: 0.0001, spread: 11 },
+      { symbol: 'EURAUD', digits: 5, basePrice: 1.67590, pip: 0.0001, spread: 18 },
+      { symbol: 'EURJPY', digits: 3, basePrice: 166.020, pip: 0.01,   spread: 14 },
+      { symbol: 'EURCAD', digits: 5, basePrice: 1.56030, pip: 0.0001, spread: 17 },
+      { symbol: 'GBPJPY', digits: 3, basePrice: 198.970, pip: 0.01,   spread: 19 },
+      { symbol: 'CADJPY', digits: 3, basePrice: 106.390, pip: 0.01,   spread: 16 },
+      { symbol: 'GBPAUD', digits: 5, basePrice: 1.96965, pip: 0.0001, spread: 21 },
+      { symbol: 'GBPCAD', digits: 5, basePrice: 1.87010, pip: 0.0001, spread: 20 },
+      { symbol: 'NZDCAD', digits: 5, basePrice: 0.78069, pip: 0.0001, spread: 17 },
+      { symbol: 'NZDJPY', digits: 3, basePrice: 87.401,  pip: 0.01,   spread: 16 },
+      { symbol: 'NZDUSD', digits: 5, basePrice: 0.54774, pip: 0.0001, spread: 13 },
+    ];
+
+    const TIMEFRAMES = ['DAILY', 'H4', 'H1'];
+
+    const appState = {
+      assets: [],
+      alerts: [],
+      filters: {
+        search: '',
+        status: 'ALL',
+        feedTf: 'ALL',
+      },
+      viewMode: 'COMPACT', // 'COMPACT' | 'DETAILED'
+      stream: {
+        running: true,
+        mode: 'SIMULATED', // 'SIMULATED' | 'ENDPOINT'
+        intervalSec: 6,
+        endpointUrl: '',
+        timerId: null,
+      },
+      account: {
+        balance: 2995.68,
+        initialBalance: 3000.00,
+      },
+      modal: {
+        symbol: null,
+        tf: 'DAILY',
+      },
+    };
+
+    // =========================================================================
+    // 2. GENERAZIONE DATI REALISTICI PER I 18 ASSET SU DAILY, H4 E H1
+    // =========================================================================
+    function formatPrice(val, digits) {
+      return Number(val).toFixed(digits);
+    }
+
+    function formatNowClock() {
+      const now = new Date();
+      return now.toTimeString().slice(0, 8);
+    }
+
+    function formatCandleStamp(tf) {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      const hh = String(now.getHours()).padStart(2, '0');
+      if (tf === 'DAILY') return `${yyyy}.${mm}.${dd} 00:00`;
+      if (tf === 'H4') {
+        const h4 = String(Math.floor(now.getHours() / 4) * 4).padStart(2, '0');
+        return `${yyyy}.${mm}.${dd} ${h4}:00`;
+      }
+      return `${yyyy}.${mm}.${dd} ${hh}:00`;
+    }
+
+    function generateCandlesForTF(basePrice, pip, tf, directionHint) {
+      const count = 42;
+      const stepScale = tf === 'DAILY' ? 14 : tf === 'H4' ? 7 : 3.5;
+      const candles = [];
+      let cur = basePrice * (1 + (Math.random() - 0.5) * 0.006);
+
+      for (let i = 0; i < count; i++) {
+        const trendBias = directionHint === 'BULL' ? 0.14 : directionHint === 'BEAR' ? -0.14 : 0;
+        const deltaPips = ((Math.random() - 0.48 + trendBias) * stepScale * 2.2);
+        const open = cur;
+        const close = open + deltaPips * pip;
+        const wickUp = Math.random() * stepScale * 1.4 * pip;
+        const wickDown = Math.random() * stepScale * 1.4 * pip;
+        const high = Math.max(open, close) + wickUp;
+        const low = Math.min(open, close) - wickDown;
+
+        let dot = null;
+        if (i > 4 && i < count - 2 && i % 7 === 0) {
+          dot = Math.random() > 0.45 ? 'BULL' : 'BEAR';
+        }
+
+        candles.push({ open, high, low, close, dot });
+        cur = close;
+      }
+
+      // Ultima candela allineata al prezzo corrente dell'asset
+      const last = candles[candles.length - 1];
+      last.close = basePrice;
+      last.high = Math.max(last.high, last.open, last.close);
+      last.low = Math.min(last.low, last.open, last.close);
+
+      const highs = candles.slice(-20).map((c) => c.high);
+      const lows = candles.slice(-20).map((c) => c.low);
+      const upperChannel = Math.max(...highs) + pip * (stepScale * 0.4);
+      const lowerChannel = Math.min(...lows) - pip * (stepScale * 0.4);
+      const levelRef =
+        directionHint === 'BULL'
+          ? upperChannel - pip * 1.5
+          : directionHint === 'BEAR'
+          ? lowerChannel + pip * 1.5
+          : (upperChannel + lowerChannel) / 2;
+
+      return { candles, upperChannel, lowerChannel, levelRef };
+    }
+
+    function buildInitialAssets() {
+      // Preset iniziali ispirati all'operatività Cerviero v3.00 (inclusi esempi di rottura, caccia e trade)
+      const presets = {
+        GBPUSD: {
+          d1: { type: 'BREAK_BEAR', dir: 'BEAR', thv: 'BEAR', close: 1.30303, level: 1.30565, stamp: '2026.11.27 00:00' },
+          h4: { type: 'DOT_BEAR',   dir: 'BEAR', thv: 'BEAR', close: 1.31140, level: 1.31480, stamp: '2026.11.27 20:00' },
+          h1: { type: 'HUNT_BEAR',  dir: 'BEAR', thv: 'BEAR', close: 1.31214, level: 1.31320, stamp: '2026.11.27 23:00' },
+          hunt: { active: true, sourceTF: 'DAILY', dir: 'SELL', hoursLeft: 14, reason: 'ROTTURA RIBASSISTA (Pallino Rosso)' },
+          trade: { open: true, side: 'SELL', lots: 0.01, entry: 1.31214, sl: 1.31374, tp: 1.30894, pnl: 1.24 },
+        },
+        USDCAD: {
+          d1: { type: 'DOT_BULL',   dir: 'BULL', thv: 'BULL', close: 1.42514, level: 1.42180, stamp: '2026.11.27 00:00' },
+          h4: { type: 'BREAK_BULL', dir: 'BULL', thv: 'BULL', close: 1.42490, level: 1.42310, stamp: '2026.11.27 20:00' },
+          h1: { type: 'ALIGN_BULL', dir: 'BULL', thv: 'BULL', close: 1.42577, level: 1.42420, stamp: '2026.11.27 23:00' },
+          hunt: { active: false, sourceTF: 'DAILY', dir: 'BUY', hoursLeft: 0, reason: 'PALLINO VERDE CONFERMATO' },
+          trade: { open: true, side: 'BUY', lots: 0.01, entry: 1.42514, sl: 1.42316, tp: 1.42909, pnl: 0.44 },
+        },
+        NZDJPY: {
+          d1: { type: 'DOT_BEAR',   dir: 'BEAR', thv: 'BEAR', close: 87.480,  level: 87.920,  stamp: '2026.11.27 00:00' },
+          h4: { type: 'DOT_BEAR',   dir: 'BEAR', thv: 'BEAR', close: 87.402,  level: 87.680,  stamp: '2026.11.27 20:00' },
+          h1: { type: 'HUNT_BEAR',  dir: 'BEAR', thv: 'BEAR', close: 87.305,  level: 87.460,  stamp: '2026.11.27 23:00' },
+          hunt: { active: true, sourceTF: 'H4', dir: 'SELL', hoursLeft: 8, reason: 'PALLINO ROSSO CONFERMATO' },
+          trade: { open: true, side: 'SELL', lots: 0.01, entry: 87.401, sl: 87.551, tp: 87.101, pnl: 0.60 },
+        },
+        NZDUSD: {
+          d1: { type: 'BREAK_BEAR', dir: 'BEAR', thv: 'BEAR', close: 0.54790, level: 0.55040, stamp: '2026.11.27 00:00' },
+          h4: { type: 'DOT_BEAR',   dir: 'BEAR', thv: 'BEAR', close: 0.54774, level: 0.54980, stamp: '2026.11.27 20:00' },
+          h1: { type: 'ALIGN_BEAR', dir: 'BEAR', thv: 'BEAR', close: 0.54722, level: 0.54840, stamp: '2026.11.27 23:00' },
+          hunt: { active: false, sourceTF: 'H4', dir: 'SELL', hoursLeft: 0, reason: 'PALLINO ROSSO CONFERMATO' },
+          trade: { open: true, side: 'SELL', lots: 0.01, entry: 0.54774, sl: 0.54924, tp: 0.54474, pnl: 0.52 },
+        },
+        NZDCAD: {
+          d1: { type: 'DOT_BEAR',   dir: 'BEAR', thv: 'BEAR', close: 0.78110, level: 0.78450, stamp: '2026.11.27 00:00' },
+          h4: { type: 'BREAK_BEAR', dir: 'BEAR', thv: 'BEAR', close: 0.78069, level: 0.78240, stamp: '2026.11.27 20:00' },
+          h1: { type: 'HUNT_BEAR',  dir: 'BEAR', thv: 'YELLOW', close: 0.78018, level: 0.78150, stamp: '2026.11.27 23:00' },
+          hunt: { active: true, sourceTF: 'H4', dir: 'SELL', hoursLeft: 6, reason: 'ROTTURA CANALE RIBASSISTA' },
+          trade: { open: true, side: 'SELL', lots: 0.01, entry: 0.78069, sl: 0.78239, tp: 0.77729, pnl: 0.36 },
+        },
+        EURUSD: {
+          d1: { type: 'DOT_BEAR',   dir: 'BEAR', thv: 'BEAR', close: 1.09478, level: 1.10120, stamp: '2026.11.27 00:00' },
+          h4: { type: 'HUNT_BEAR',  dir: 'BEAR', thv: 'YELLOW', close: 1.09478, level: 1.09650, stamp: '2026.11.27 20:00' },
+          h1: { type: 'FLAT',       dir: 'NONE', thv: 'YELLOW', close: 1.09478, level: 1.09540, stamp: '2026.11.27 23:00' },
+          hunt: { active: true, sourceTF: 'DAILY', dir: 'SELL', hoursLeft: 19, reason: 'PALLINO ROSSO CONFERMATO' },
+          trade: null,
+        },
+        GBPAUD: {
+          d1: { type: 'DOT_BULL',   dir: 'BULL', thv: 'BULL', close: 1.96965, level: 1.95840, stamp: '2026.11.27 00:00' },
+          h4: { type: 'BREAK_BULL', dir: 'BULL', thv: 'BULL', close: 1.96965, level: 1.96620, stamp: '2026.11.27 20:00' },
+          h1: { type: 'HUNT_BULL',  dir: 'BULL', thv: 'BULL', close: 1.96965, level: 1.96810, stamp: '2026.11.27 23:00' },
+          hunt: { active: true, sourceTF: 'H4', dir: 'BUY', hoursLeft: 10, reason: 'ROTTURA CANALE RIALZISTA' },
+          trade: null,
+        },
+      };
+
+      return FX_18_SYMBOLS.map((meta, idx) => {
+        const p = presets[meta.symbol];
+        const fallbackDir = idx % 3 === 0 ? 'BULL' : idx % 3 === 1 ? 'BEAR' : 'NONE';
+        const fallbackThv = fallbackDir === 'BULL' ? 'BULL' : fallbackDir === 'BEAR' ? 'BEAR' : 'YELLOW';
+        const fallbackType =
+          fallbackDir === 'BULL'
+            ? (idx % 2 === 0 ? 'DOT_BULL' : 'BREAK_BULL')
+            : fallbackDir === 'BEAR'
+            ? (idx % 2 === 0 ? 'DOT_BEAR' : 'BREAK_BEAR')
+            : 'FLAT';
+
+        const d1State = p ? p.d1 : {
+          type: fallbackType,
+          dir: fallbackDir,
+          thv: fallbackThv,
+          close: meta.basePrice * (1 + (Math.random() - 0.5) * 0.004),
+          level: meta.basePrice * (1 + (fallbackDir === 'BULL' ? -0.003 : 0.003)),
+          stamp: formatCandleStamp('DAILY'),
+        };
+
+        const h4State = p ? p.h4 : {
+          type: idx % 4 === 0 ? 'HUNT_BULL' : idx % 4 === 1 ? 'HUNT_BEAR' : 'FLAT',
+          dir: idx % 4 === 0 ? 'BULL' : idx % 4 === 1 ? 'BEAR' : 'NONE',
+          thv: idx % 4 === 0 ? 'BULL' : idx % 4 === 1 ? 'BEAR' : 'YELLOW',
+          close: meta.basePrice * (1 + (Math.random() - 0.5) * 0.002),
+          level: meta.basePrice * (1 + (Math.random() - 0.5) * 0.0025),
+          stamp: formatCandleStamp('H4'),
+        };
+
+        const h1State = p ? p.h1 : {
+          type: idx % 5 === 0 ? 'ALIGN_BULL' : idx % 5 === 1 ? 'ALIGN_BEAR' : 'FLAT',
+          dir: idx % 5 === 0 ? 'BULL' : idx % 5 === 1 ? 'BEAR' : 'NONE',
+          thv: idx % 5 === 0 ? 'BULL' : idx % 5 === 1 ? 'BEAR' : 'YELLOW',
+          close: meta.basePrice,
+          level: meta.basePrice * (1 + (Math.random() - 0.5) * 0.0015),
+          stamp: formatCandleStamp('H1'),
+        };
+
+        const hunt = p
+          ? { ...p.hunt }
+          : {
+              active: idx % 5 === 0,
+              sourceTF: idx % 2 === 0 ? 'H4' : 'DAILY',
+              dir: fallbackDir === 'BULL' ? 'BUY' : 'SELL',
+              hoursLeft: 6 + (idx % 12),
+              reason: fallbackDir === 'BULL' ? 'PALLINO VERDE CONFERMATO' : 'ROTTURA CANALE RIBASSISTA',
+            };
+
+        const series = {
+          DAILY: generateCandlesForTF(meta.basePrice, meta.pip, 'DAILY', d1State.dir),
+          H4: generateCandlesForTF(meta.basePrice, meta.pip, 'H4', h4State.dir),
+          H1: generateCandlesForTF(meta.basePrice, meta.pip, 'H1', h1State.dir),
+        };
+
+        return {
+          ...meta,
+          price: meta.basePrice,
+          timeframes: {
+            DAILY: d1State,
+            H4: h4State,
+            H1: h1State,
+          },
+          series,
+          hunt,
+          trade: p && p.trade ? { ...p.trade } : null,
+        };
+      });
+    }
+
+    function buildInitialAlerts() {
+      return [
+        {
+          id: 'al-1',
+          symbol: 'GBPUSD',
+          tf: 'DAILY',
+          direction: 'SELL',
+          reason: 'ROTTURA RIBASSISTA (Pallino Rosso)',
+          close: '1.30303',
+          level: '1.30565',
+          candleTime: '2026.11.27 00:00',
+          thv: 'ROSSO (Bear)',
+          huntNote: 'Caccia attiva su H1 · 14h residue',
+          ts: formatNowClock(),
+        },
+        {
+          id: 'al-2',
+          symbol: 'USDCAD',
+          tf: 'DAILY',
+          direction: 'BUY',
+          reason: 'PALLINO VERDE CONFERMATO',
+          close: '1.42514',
+          level: '1.42180',
+          candleTime: '2026.11.27 00:00',
+          thv: 'VERDE (Bull)',
+          huntNote: 'Auto-Trade BUY 0.01 eseguito (SL 19.8p / TP 39.5p)',
+          ts: formatNowClock(),
+        },
+        {
+          id: 'al-3',
+          symbol: 'NZDJPY',
+          tf: 'H4',
+          direction: 'SELL',
+          reason: 'PALLINO ROSSO CONFERMATO',
+          close: '87.402',
+          level: '87.680',
+          candleTime: '2026.11.27 20:00',
+          thv: 'ROSSO (Bear)',
+          huntNote: 'Caccia attiva su H1 · 8h residue · Trade 0.01 aperto',
+          ts: formatNowClock(),
+        },
+        {
+          id: 'al-4',
+          symbol: 'GBPAUD',
+          tf: 'H4',
+          direction: 'BUY',
+          reason: 'ROTTURA CANALE RIALZISTA',
+          close: '1.96965',
+          level: '1.96620',
+          candleTime: '2026.11.27 20:00',
+          thv: 'VERDE (Bull)',
+          huntNote: 'Caccia attiva su H1 · 10h residue',
+          ts: formatNowClock(),
+        },
+      ];
+    }
+
+    // =========================================================================
+    // 3. FORMATTAZIONE BADGE E STATI (DAILY / H4 / H1)
+    // =========================================================================
+    function getSignalBadgeMeta(tfState) {
+      switch (tfState.type) {
+        case 'DOT_BULL':
+          return {
+            label: 'Pallino Verde',
+            sub: 'Caccia BUY',
+            dotClass: 'bg-emerald-400',
+            pillClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35',
+          };
+        case 'DOT_BEAR':
+          return {
+            label: 'Pallino Rosso',
+            sub: 'Caccia SELL',
+            dotClass: 'bg-rose-500',
+            pillClass: 'bg-rose-500/15 text-rose-300 border-rose-500/35',
+          };
+        case 'BREAK_BULL':
+          return {
+            label: 'Rottura Bull',
+            sub: 'Canale Up',
+            dotClass: 'bg-emerald-400',
+            pillClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35',
+          };
+        case 'BREAK_BEAR':
+          return {
+            label: 'Rottura Bear',
+            sub: 'Canale Down',
+            dotClass: 'bg-rose-500',
+            pillClass: 'bg-rose-500/15 text-rose-300 border-rose-500/35',
+          };
+        case 'HUNT_BULL':
+          return {
+            label: 'Caccia Bull',
+            sub: 'Setup LTF',
+            dotClass: 'bg-amber-400',
+            pillClass: 'bg-amber-500/15 text-amber-300 border-amber-500/35',
+          };
+        case 'HUNT_BEAR':
+          return {
+            label: 'Caccia Bear',
+            sub: 'Setup LTF',
+            dotClass: 'bg-amber-400',
+            pillClass: 'bg-amber-500/15 text-amber-300 border-amber-500/35',
+          };
+        case 'ALIGN_BULL':
+          return {
+            label: 'Allineato Bull',
+            sub: 'THV Verde',
+            dotClass: 'bg-emerald-400',
+            pillClass: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25',
+          };
+        case 'ALIGN_BEAR':
+          return {
+            label: 'Allineato Bear',
+            sub: 'THV Rosso',
+            dotClass: 'bg-rose-500',
+            pillClass: 'bg-rose-500/10 text-rose-300 border-rose-500/25',
+          };
+        default:
+          return {
+            label: 'Flat / Attesa',
+            sub: 'THV Giallo',
+            dotClass: 'bg-slate-500',
+            pillClass: 'bg-slate-800/80 text-slate-400 border-slate-700',
+          };
+      }
+    }
+
+    function getThvBadge(thv) {
+      if (thv === 'BULL') {
+        return '<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">THV VERDE</span>';
+      }
+      if (thv === 'BEAR') {
+        return '<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30">THV ROSSO</span>';
+      }
+      return '<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">THV GIALLO</span>';
+    }
+
+    function assetMatchesFilter(asset) {
+      const q = appState.filters.search.trim().toUpperCase();
+      if (q && !asset.symbol.includes(q)) return false;
+
+      const hasSignal = ['DAILY', 'H4'].some((tf) => asset.timeframes[tf].type !== 'FLAT');
+      const hasHunt = Boolean(asset.hunt && asset.hunt.active);
+      const hasTrade = Boolean(asset.trade && asset.trade.open);
+
+      if (appState.filters.status === 'SIGNAL') return hasSignal;
+      if (appState.filters.status === 'HUNT') return hasHunt;
+      if (appState.filters.status === 'TRADE') return hasTrade;
+      return true;
+    }
+
+    // =========================================================================
+    // 4. RENDERING KPI, GRIGLIA MULTI-ASSET E FEED ALERT
+    // =========================================================================
+    function renderKPIs() {
+      const totalAssets = appState.assets.length;
+      let bullSignals = 0;
+      let bearSignals = 0;
+      let activeHunts = 0;
+      let openTrades = 0;
+      let floatingPnl = 0;
+
+      appState.assets.forEach((a) => {
+        const d1 = a.timeframes.DAILY;
+        const h4 = a.timeframes.H4;
+        [d1, h4].forEach((t) => {
+          if (t.dir === 'BULL' && t.type !== 'FLAT') bullSignals++;
+          if (t.dir === 'BEAR' && t.type !== 'FLAT') bearSignals++;
+        });
+        if (a.hunt && a.hunt.active) activeHunts++;
+        if (a.trade && a.trade.open) {
+          openTrades++;
+          floatingPnl += a.trade.pnl;
+        }
+      });
+
+      const equity = appState.account.balance + floatingPnl;
+      const monthProfit = equity - appState.account.initialBalance;
+      const monthPct = (monthProfit / appState.account.initialBalance) * 100;
+      const targetUsd = appState.account.initialBalance * 0.035; // $105.00
+      const targetPct = Math.round((monthProfit / targetUsd) * 100);
+
+      document.getElementById('kpiTotalAssets').textContent = String(totalAssets);
+      document.getElementById('kpiActiveSignals').textContent = String(bullSignals + bearSignals);
+      document.getElementById('kpiBullBearSplit').textContent = `${bullSignals}B / ${bearSignals}S`;
+      document.getElementById('kpiActiveHunts').textContent = String(activeHunts);
+      document.getElementById('kpiOpenTrades').textContent = String(openTrades);
+
+      const pnlEl = document.getElementById('kpiFloatingPnl');
+      pnlEl.textContent = `${floatingPnl >= 0 ? '+' : ''}$${floatingPnl.toFixed(2)}`;
+      pnlEl.className = `text-xs font-mono font-semibold tabular-nums ${floatingPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+
+      document.getElementById('kpiEquity').textContent = `$${equity.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+      const pctEl = document.getElementById('kpiMonthPct');
+      pctEl.textContent = `${monthPct >= 0 ? '+' : ''}${monthPct.toFixed(2)}%`;
+      pctEl.className = `text-xs font-mono tabular-nums ${monthPct >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+
+      document.getElementById('kpiTargetProgress').textContent = `${targetPct}%`;
+      document.getElementById('lastUpdateLabel').textContent = `Agg: ${formatNowClock()}`;
+    }
+
+    function renderAssetsGrid() {
+      const container = document.getElementById('assetsGridContainer');
+      const emptyState = document.getElementById('emptyFilterState');
+      const filtered = appState.assets.filter(assetMatchesFilter);
+
+      document.getElementById('visibleAssetsCounter').textContent = `${filtered.length} / ${appState.assets.length} valute`;
+
+      if (filtered.length === 0) {
+        container.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+      emptyState.classList.add('hidden');
+
+      container.className =
+        appState.viewMode === 'DETAILED'
+          ? 'grid grid-cols-1 gap-3'
+          : 'grid grid-cols-1 md:grid-cols-2 gap-3';
+
+      container.innerHTML = filtered
+        .map((asset) => {
+          const huntBadge = asset.hunt && asset.hunt.active
+            ? `<span class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/35 tabular-nums">
+                 🎯 Caccia ${asset.hunt.sourceTF} → H1 (${asset.hunt.hoursLeft}h)
+               </span>`
+            : `<span class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-slate-800/70 text-slate-400 border border-slate-700/70">
+                 Radar Attivo
+               </span>`;
+
+          const tradeBadge = asset.trade && asset.trade.open
+            ? `<span class="text-[11px] font-mono px-2 py-0.5 rounded-md font-semibold tabular-nums ${
+                 asset.trade.pnl >= 0
+                   ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                   : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+               }">
+                 ${asset.trade.side} ${asset.trade.lots.toFixed(2)} (${asset.trade.pnl >= 0 ? '+' : ''}$${asset.trade.pnl.toFixed(2)})
+               </span>`
+            : '';
+
+          const tfCells = TIMEFRAMES.map((tf) => {
+            const tState = asset.timeframes[tf];
+            const meta = getSignalBadgeMeta(tState);
+            return `
+              <button
+                type="button"
+                onclick="openAssetDetail('${asset.symbol}', '${tf}')"
+                class="text-left bg-[#0b0f17] hover:bg-[#1a253b] border border-[#233048] hover:border-slate-500 rounded-xl p-2.5 transition group flex flex-col justify-between gap-1.5"
+              >
+                <div class="flex items-center justify-between gap-1">
+                  <span class="text-[11px] font-mono font-bold text-slate-300 group-hover:text-white">${tf}</span>
+                  <span class="w-2 h-2 rounded-full ${meta.dotClass}"></span>
+                </div>
+                <div>
+                  <span class="inline-block text-[11px] font-semibold px-1.5 py-0.5 rounded border ${meta.pillClass}">
+                    ${meta.label}
+                  </span>
+                  <div class="text-[10px] font-mono text-slate-400 mt-1 tabular-nums">
+                    Liv: ${formatPrice(tState.level, asset.digits)}
+                  </div>
+                </div>
+                <div class="flex items-center justify-between pt-0.5">
+                  ${getThvBadge(tState.thv)}
+                </div>
+              </button>
+            `;
+          }).join('');
+
+          const extraDetailRow =
+            appState.viewMode === 'DETAILED'
+              ? `
+                <div class="mt-2.5 pt-2.5 border-t border-[#233048] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-400 tabular-nums">
+                  <span>Spread: <strong class="text-slate-200">${asset.spread} pts</strong></span>
+                  <span>D1 Chiusura: <strong class="text-slate-200">${formatPrice(asset.timeframes.DAILY.close, asset.digits)}</strong></span>
+                  <span>H4 Chiusura: <strong class="text-slate-200">${formatPrice(asset.timeframes.H4.close, asset.digits)}</strong></span>
+                  <span>H1 Chiusura: <strong class="text-slate-200">${formatPrice(asset.timeframes.H1.close, asset.digits)}</strong></span>
+                </div>
+              `
+              : '';
+
+          return `
+            <article class="bg-[#111827] border border-[#233048] hover:border-[#34476b] rounded-xl p-3.5 transition">
+              <div class="flex items-start justify-between gap-2 mb-2.5">
+                <div class="flex items-center gap-2.5 flex-wrap">
+                  <button
+                    type="button"
+                    onclick="openAssetDetail('${asset.symbol}', 'H1')"
+                    class="text-base font-bold font-mono text-white hover:text-emerald-300 transition"
+                  >
+                    ${asset.symbol}
+                  </button>
+                  <span class="text-xs font-mono px-2 py-0.5 rounded bg-[#0b0f17] text-slate-200 border border-[#283652] tabular-nums">
+                    ${formatPrice(asset.price, asset.digits)}
+                  </span>
+                </div>
+                <div class="flex items-center gap-1.5 flex-wrap justify-end">
+                  ${tradeBadge}
+                  ${huntBadge}
+                </div>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2">
+                ${tfCells}
+              </div>
+
+              ${extraDetailRow}
+            </article>
+          `;
+        })
+        .join('');
+    }
+
+    function renderAlertsFeed() {
+      const listEl = document.getElementById('alertsFeedList');
+      const tfFilter = appState.filters.feedTf;
+      const items = appState.alerts.filter((a) => tfFilter === 'ALL' || a.tf === tfFilter);
+
+      document.getElementById('alertCountBadge').textContent = String(items.length);
+
+      if (items.length === 0) {
+        listEl.innerHTML = `
+          <div class="bg-[#0b0f17] border border-[#233048] rounded-xl p-6 text-center text-xs text-slate-400">
+            Nessun segnale nel feed per il filtro selezionato.
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = items
+        .map((al) => {
+          const isBull = al.direction === 'BUY';
+          const borderAccent = isBull ? 'border-emerald-500/35' : 'border-rose-500/35';
+          const badgeClass = isBull
+            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+            : 'bg-rose-500/15 text-rose-300 border-rose-500/30';
+
+          return `
+            <div onclick="openAssetDetail('${al.symbol}', '${al.tf}')" class="cursor-pointer bg-[#0b0f17] hover:bg-[#151e31] border ${borderAccent} rounded-xl p-3 transition space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-xs font-bold font-mono text-white">CERVIERO ALERT - ${al.symbol}</span>
+                  <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-200 border border-slate-700">
+                    [${al.tf}]
+                  </span>
+                </div>
+                <span class="text-[10px] font-mono text-slate-500 tabular-nums">${al.ts}</span>
+              </div>
+
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span class="text-[11px] font-semibold px-2 py-0.5 rounded border ${badgeClass}">
+                  ${al.direction} · ${al.reason}
+                </span>
+                <span class="text-[10px] font-mono text-slate-400">${al.thv}</span>
+              </div>
+
+              <div class="text-[11px] font-mono text-slate-300 tabular-nums">
+                Chiusura: <strong class="text-white">${al.close}</strong> · Livello: <strong class="text-amber-300">${al.level}</strong>
+              </div>
+              <div class="text-[10px] font-mono text-slate-400 tabular-nums">
+                Ora Candela: ${al.candleTime}
+              </div>
+              <div class="text-[11px] text-amber-300/90 pt-0.5">
+                ${al.huntNote}
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function renderAll() {
+      renderKPIs();
+      renderAssetsGrid();
+      renderAlertsFeed();
+      if (appState.modal.symbol) {
+        renderModalContent();
+      }
+    }
+
+    // =========================================================================
+    // 5. MODALE DETTAGLIO ASSET & GRAFICO CANVAS INTERATTIVO
+    // =========================================================================
+    function openAssetDetail(symbol, tf = 'DAILY') {
+      appState.modal.symbol = symbol;
+      appState.modal.tf = tf;
+      document.getElementById('assetDetailModal').classList.remove('hidden');
+      renderModalContent();
+    }
+
+    function closeAssetDetail() {
+      appState.modal.symbol = null;
+      document.getElementById('assetDetailModal').classList.add('hidden');
+    }
+
+    function renderModalContent() {
+      const asset = appState.assets.find((a) => a.symbol === appState.modal.symbol);
+      if (!asset) return;
+
+      const tf = appState.modal.tf;
+      const tState = asset.timeframes[tf];
+      const meta = getSignalBadgeMeta(tState);
+
+      document.getElementById('modalSymbolTitle').textContent = asset.symbol;
+      document.getElementById('modalPriceBadge').textContent = `Spot: ${formatPrice(asset.price, asset.digits)}`;
+      document.getElementById('modalSpreadBadge').textContent = `Spread: ${asset.spread} pts`;
+
+      document.querySelectorAll('.modal-tf-btn').forEach((btn) => {
+        const active = btn.dataset.modalTf === tf;
+        btn.className = active
+          ? 'modal-tf-btn px-3.5 py-1.5 rounded-lg text-xs font-mono font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 transition'
+          : 'modal-tf-btn px-3.5 py-1.5 rounded-lg text-xs font-mono font-semibold text-slate-400 hover:text-white transition';
+      });
+
+      document.getElementById('modalTfStatusSummary').innerHTML =
+        `Timeframe <strong class="text-white">${tf}</strong> · Stato: <span class="text-emerald-300 font-semibold">${meta.label}</span>`;
+
+      document.getElementById('modalSignalText').textContent = `${meta.label} (${tState.dir === 'BULL' ? 'LONG / BUY' : tState.dir === 'BEAR' ? 'SHORT / SELL' : 'NEUTRO'})`;
+      document.getElementById('modalLevelsText').textContent =
+        `Chiusura: ${formatPrice(tState.close, asset.digits)} | Rif: ${formatPrice(tState.level, asset.digits)}`;
+      document.getElementById('modalCandleTimeText').textContent = `Ora Candela: ${tState.stamp}`;
+
+      if (asset.hunt && asset.hunt.active) {
+        document.getElementById('modalHuntText').textContent = `Caccia Attiva (${asset.hunt.sourceTF} → H1 · ${asset.hunt.dir})`;
+        document.getElementById('modalExpiryText').textContent = `Finestra residua: ~${asset.hunt.hoursLeft} ore · ${asset.hunt.reason}`;
+      } else {
+        document.getElementById('modalHuntText').textContent = 'Nessuna Caccia LTF Aperta';
+        document.getElementById('modalExpiryText').textContent = 'In attesa di conferma pallino/rottura su Daily o H4';
+      }
+
+      document.getElementById('modalThvText').textContent =
+        `Filtro THV Trend (20/35/1.2): ${tState.thv === 'BULL' ? 'VERDE (Bull)' : tState.thv === 'BEAR' ? 'ROSSO (Bear)' : 'GIALLO (Flat)'}`;
+
+      if (asset.trade && asset.trade.open) {
+        const tr = asset.trade;
+        document.getElementById('modalPositionText').textContent =
+          `${tr.side} ${tr.lots.toFixed(2)} Lotti (${tr.pnl >= 0 ? '+' : ''}$${tr.pnl.toFixed(2)})`;
+        document.getElementById('modalSlTpText').textContent =
+          `Ingresso: ${formatPrice(tr.entry, asset.digits)} · SL: ${formatPrice(tr.sl, asset.digits)} · TP: ${formatPrice(tr.tp, asset.digits)}`;
+      } else {
+        document.getElementById('modalPositionText').textContent = 'Nessun Trade Aperto';
+        document.getElementById('modalSlTpText').textContent = 'Rischio 1:2 · Stop minimo 15 pips · Max 5 posizioni';
+      }
+
+      drawDetailChart(asset, tf);
+    }
+
+    function drawDetailChart(asset, tf) {
+      const canvas = document.getElementById('detailChartCanvas');
+      if (!canvas) return;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      const width = Math.max(280, rect.width);
+      const height = Math.max(200, rect.height);
+
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, width, height);
+
+      const tfSeries = asset.series[tf] || generateCandlesForTF(asset.price, asset.pip, tf, 'NONE');
+      const candles = tfSeries.candles;
+      const levelRef = asset.timeframes[tf].level || tfSeries.levelRef;
+
+      let minP = levelRef;
+      let maxP = levelRef;
+      candles.forEach((c) => {
+        minP = Math.min(minP, c.low, tfSeries.lowerChannel);
+        maxP = Math.max(maxP, c.high, tfSeries.upperChannel);
+      });
+      const pad = (maxP - minP) * 0.1 || asset.pip * 10;
+      minP -= pad;
+      maxP += pad;
+
+      const leftPad = 12;
+      const rightPad = 68;
+      const topPad = 14;
+      const bottomPad = 20;
+      const plotW = width - leftPad - rightPad;
+      const plotH = height - topPad - bottomPad;
+
+      const priceToY = (p) => topPad + ((maxP - p) / (maxP - minP)) * plotH;
+
+      // Griglia orizzontale
+      ctx.strokeStyle = '#1b263b';
+      ctx.lineWidth = 1;
+      for (let g = 0; g <= 4; g++) {
+        const y = topPad + (plotH / 4) * g;
+        ctx.beginPath();
+        ctx.moveTo(leftPad, y);
+        ctx.lineTo(width - rightPad, y);
+        ctx.stroke();
+
+        const pVal = maxP - ((maxP - minP) / 4) * g;
+        ctx.fillStyle = '#64748b';
+        ctx.font = '10px "JetBrains Mono", monospace';
+        ctx.fillText(formatPrice(pVal, asset.digits), width - rightPad + 6, y + 3);
+      }
+
+      // Canali dinamici superiore / inferiore
+      const yUpper = priceToY(tfSeries.upperChannel);
+      const yLower = priceToY(tfSeries.lowerChannel);
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = 'rgba(16, 185, 129, 0.45)';
+      ctx.beginPath();
+      ctx.moveTo(leftPad, yUpper);
+      ctx.lineTo(width - rightPad, yUpper);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(244, 63, 94, 0.45)';
+      ctx.beginPath();
+      ctx.moveTo(leftPad, yLower);
+      ctx.lineTo(width - rightPad, yLower);
+      ctx.stroke();
+
+      // Livello di rottura / pallino attivo
+      const yRef = priceToY(levelRef);
+      ctx.setLineDash([6, 3]);
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(leftPad, yRef);
+      ctx.lineTo(width - rightPad, yRef);
+      ctx.stroke();
+      ctx.restore();
+
+      // Candele + Pallini Swing
+      const slotW = plotW / candles.length;
+      const bodyW = Math.max(3, Math.min(10, slotW * 0.62));
+
+      candles.forEach((c, i) => {
+        const xCenter = leftPad + i * slotW + slotW / 2;
+        const yHigh = priceToY(c.high);
+        const yLow = priceToY(c.low);
+        const yOpen = priceToY(c.open);
+        const yClose = priceToY(c.close);
+        const isBull = c.close >= c.open;
+        const color = isBull ? '#10b981' : '#f43f5e';
+
+        // Ombra
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(xCenter, yHigh);
+        ctx.lineTo(xCenter, yLow);
+        ctx.stroke();
+
+        // Corpo
+        ctx.fillStyle = color;
+        const topBox = Math.min(yOpen, yClose);
+        const boxH = Math.max(2, Math.abs(yClose - yOpen));
+        ctx.fillRect(xCenter - bodyW / 2, topBox, bodyW, boxH);
+
+        // Pallino swing confermato
+        if (c.dot === 'BULL') {
+          ctx.fillStyle = '#34d399';
+          ctx.beginPath();
+          ctx.arc(xCenter, yLow + 7, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (c.dot === 'BEAR') {
+          ctx.fillStyle = '#fb7185';
+          ctx.beginPath();
+          ctx.arc(xCenter, yHigh - 7, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+
+      document.getElementById('modalChartCaption').textContent =
+        `${asset.symbol} [${tf}] · ${candles.length} candele · Livello Rif: ${formatPrice(levelRef, asset.digits)}`;
+    }
+
+    // =========================================================================
+    // 6. SIMULAZIONE LIVE, BRIDGE MT5 / WEBHOOK E IMPORT JSON/CSV
+    // =========================================================================
+    function triggerSimulatedBreakout(forcedSymbol = null, forcedTf = null, forcedDir = null) {
+      const asset = forcedSymbol
+        ? appState.assets.find((a) => a.symbol === forcedSymbol) || appState.assets[0]
+        : appState.assets[Math.floor(Math.random() * appState.assets.length)];
+
+      const tf = forcedTf || ['DAILY', 'H4', 'H1'][Math.floor(Math.random() * 3)];
+      const dir = forcedDir || (Math.random() > 0.48 ? 'BULL' : 'BEAR');
+      const isBull = dir === 'BULL';
+
+      const reason =
+        tf === 'H1'
+          ? isBull
+            ? 'ROTTURA H1 RIALZISTA (THV VERDE)'
+            : 'ROTTURA H1 RIBASSISTA (THV ROSSO)'
+          : Math.random() > 0.5
+          ? isBull
+            ? 'PALLINO VERDE CONFERMATO'
+            : 'PALLINO ROSSO CONFERMATO'
+          : isBull
+          ? 'ROTTURA CANALE RIALZISTA'
+          : 'ROTTURA CANALE RIBASSISTA';
+
+      const shiftPips = 8 + Math.random() * 18;
+      const levelVal = asset.price + (isBull ? -shiftPips * asset.pip : shiftPips * asset.pip);
+
+      asset.timeframes[tf] = {
+        type: tf === 'H1' ? (isBull ? 'ALIGN_BULL' : 'ALIGN_BEAR') : isBull ? 'DOT_BULL' : 'DOT_BEAR',
+        dir,
+        thv: isBull ? 'BULL' : 'BEAR',
+        close: asset.price,
+        level: levelVal,
+        stamp: formatCandleStamp(tf),
+      };
+
+      if (tf === 'DAILY' || tf === 'H4') {
+        asset.hunt = {
+          active: true,
+          sourceTF: tf,
+          dir: isBull ? 'BUY' : 'SELL',
+          hoursLeft: tf === 'DAILY' ? 24 : 12,
+          reason,
+        };
+      }
+
+      // Aggiorna P&L fluttuante se c'è un trade aperto
+      if (asset.trade && asset.trade.open) {
+        const diffPts = (asset.price - asset.trade.entry) / asset.pip;
+        const signedPips = asset.trade.side === 'BUY' ? diffPts : -diffPts;
+        asset.trade.pnl = Number((signedPips * 0.10).toFixed(2));
+      }
+
+      const alertItem = {
+        id: `al-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`,
+        symbol: asset.symbol,
+        tf,
+        direction: isBull ? 'BUY' : 'SELL',
+        reason,
+        close: formatPrice(asset.price, asset.digits),
+        level: formatPrice(levelVal, asset.digits),
+        candleTime: asset.timeframes[tf].stamp,
+        thv: isBull ? 'VERDE (Bull)' : 'ROSSO (Bear)',
+        huntNote:
+          tf === 'H1'
+            ? `Ingresso LTF H1 validato con THV ${isBull ? 'VERDE' : 'ROSSO'}`
+            : `Caccia attiva su H1 per ${tf === 'DAILY' ? '24h' : '12h'}`,
+        ts: formatNowClock(),
+      };
+
+      appState.alerts.unshift(alertItem);
+      if (appState.alerts.length > 60) {
+        appState.alerts.length = 60;
+      }
+
+      renderAll();
+    }
+
+    function tickSimulation() {
+      if (!appState.stream.running) return;
+
+      // Micro-movimento realistico su alcuni asset e aggiornamento P&L posizioni aperte
+      for (let i = 0; i < 4; i++) {
+        const asset = appState.assets[Math.floor(Math.random() * appState.assets.length)];
+        const deltaPips = (Math.random() - 0.5) * 3.5;
+        asset.price = Math.max(0.0001, asset.price + deltaPips * asset.pip);
+        asset.timeframes.H1.close = asset.price;
+
+        const lastCandle = asset.series.H1.candles[asset.series.H1.candles.length - 1];
+        if (lastCandle) {
+          lastCandle.close = asset.price;
+          lastCandle.high = Math.max(lastCandle.high, asset.price);
+          lastCandle.low = Math.min(lastCandle.low, asset.price);
+        }
+
+        if (asset.trade && asset.trade.open) {
+          const pipsFromEntry = (asset.price - asset.trade.entry) / asset.pip;
+          const dirMult = asset.trade.side === 'BUY' ? 1 : -1;
+          asset.trade.pnl = Number((pipsFromEntry * dirMult * 0.10).toFixed(2));
+        }
+      }
+
+      // Ogni tanto genera un nuovo segnale / rottura
+      if (Math.random() < 0.35) {
+        triggerSimulatedBreakout();
+      } else {
+        renderAll();
+      }
+    }
+
+    async function pollExternalEndpoint() {
+      if (!appState.stream.running || appState.stream.mode !== 'ENDPOINT') return;
+      const url = appState.stream.endpointUrl.trim();
+      if (!url) {
+        setStreamBadge('SIMULAZIONE LIVE (URL VUOTO)', 'AMBER');
+        tickSimulation();
+        return;
+      }
+
+      try {
+        const res = await fetch(url, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        ingestPayloadData(data);
+        setStreamBadge('BRIDGE MT5 / JSON CONNESSO', 'EMERALD');
+      } catch (err) {
+        setStreamBadge('FALLBACK SIMULAZIONE (OFFLINE)', 'AMBER');
+        tickSimulation();
+      }
+    }
+
+    function ingestPayloadData(data) {
+      if (!data) return;
+      if (Array.isArray(data.alerts)) {
+        data.alerts.slice().reverse().forEach((raw) => {
+          const sym = String(raw.symbol || 'EURUSD').toUpperCase();
+          const tf = ['DAILY', 'H4', 'H1'].includes(String(raw.tf || '').toUpperCase())
+            ? String(raw.tf).toUpperCase()
+            : 'H4';
+          const dir = String(raw.direction || 'BUY').toUpperCase() === 'SELL' ? 'SELL' : 'BUY';
+          const asset = appState.assets.find((a) => a.symbol === sym);
+          if (asset && raw.close) {
+            asset.price = Number(raw.close) || asset.price;
+          }
+          appState.alerts.unshift({
+            id: `imp-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`,
+            symbol: sym,
+            tf,
+            direction: dir,
+            reason: raw.reason || (dir === 'BUY' ? 'ROTTURA RIALZISTA' : 'ROTTURA RIBASSISTA'),
+            close: String(raw.close ?? (asset ? formatPrice(asset.price, asset.digits) : '0.00000')),
+            level: String(raw.level ?? '--'),
+            candleTime: String(raw.candleTime || formatCandleStamp(tf)),
+            thv: String(raw.thv || (dir === 'BUY' ? 'VERDE (Bull)' : 'ROSSO (Bear)')),
+            huntNote: String(raw.huntNote || 'Aggiornato da Bridge / Import'),
+            ts: formatNowClock(),
+          });
+        });
+        if (appState.alerts.length > 60) appState.alerts.length = 60;
+      }
+      renderAll();
+    }
+
+    function parseCsvToAlerts(csvText) {
+      const lines = csvText
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      if (lines.length === 0) return [];
+      const startIdx = lines[0].toLowerCase().includes('symbol') ? 1 : 0;
+      const parsed = [];
+      for (let i = startIdx; i < lines.length; i++) {
+        const parts = lines[i].split(',').map((p) => p.trim());
+        if (parts.length < 2) continue;
+        parsed.push({
+          symbol: parts[0].toUpperCase(),
+          tf: (parts[1] || 'H4').toUpperCase(),
+          direction: (parts[2] || 'BUY').toUpperCase(),
+          reason: parts[3] || 'SEGNALE IMPORTATO CSV',
+          close: parts[4] || '',
+          level: parts[5] || '--',
+        });
+      }
+      return parsed;
+    }
+
+    function setStreamBadge(text, tone) {
+      const badge = document.getElementById('streamStatusBadge');
+      const label = document.getElementById('streamStatusText');
+      label.textContent = text;
+      if (tone === 'EMERALD') {
+        badge.className = 'inline-flex items-center gap-2 px-2.5 py-1 rounded-lg text-xs font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+      } else if (tone === 'AMBER') {
+        badge.className = 'inline-flex items-center gap-2 px-2.5 py-1 rounded-lg text-xs font-mono bg-amber-500/15 text-amber-300 border border-amber-500/30';
+      } else {
+        badge.className = 'inline-flex items-center gap-2 px-2.5 py-1 rounded-lg text-xs font-mono bg-slate-800 text-slate-300 border border-slate-600';
+      }
+    }
+
+    function restartLoop() {
+      if (appState.stream.timerId) {
+        clearInterval(appState.stream.timerId);
+        appState.stream.timerId = null;
+      }
+      const ms = Math.max(2000, appState.stream.intervalSec * 1000);
+      appState.stream.timerId = setInterval(() => {
+        if (appState.stream.mode === 'ENDPOINT') {
+          pollExternalEndpoint();
+        } else {
+          tickSimulation();
+        }
+      }, ms);
+    }
+
+    // =========================================================================
+    // 7. EVENT LISTENERS E AVVIO
+    // =========================================================================
+    function bindEvents() {
+      document.getElementById('searchAssetInput').addEventListener('input', (e) => {
+        appState.filters.search = e.target.value;
+        renderAssetsGrid();
+      });
+
+      document.querySelectorAll('.filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          appState.filters.status = btn.dataset.filter;
+          document.querySelectorAll('.filter-btn').forEach((b) => {
+            b.className =
+              'filter-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#0b0f17] hover:bg-slate-800 text-slate-300 border border-[#283652] transition';
+          });
+          btn.className =
+            'filter-btn active px-2.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 transition';
+          renderAssetsGrid();
+        });
+      });
+
+      document.getElementById('viewCompactBtn').addEventListener('click', () => {
+        appState.viewMode = 'COMPACT';
+        document.getElementById('viewCompactBtn').className =
+          'px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 text-white transition';
+        document.getElementById('viewDetailedBtn').className =
+          'px-2.5 py-1 rounded-md text-xs font-medium text-slate-400 hover:text-white transition';
+        renderAssetsGrid();
+      });
+
+      document.getElementById('viewDetailedBtn').addEventListener('click', () => {
+        appState.viewMode = 'DETAILED';
+        document.getElementById('viewDetailedBtn').className =
+          'px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 text-white transition';
+        document.getElementById('viewCompactBtn').className =
+          'px-2.5 py-1 rounded-md text-xs font-medium text-slate-400 hover:text-white transition';
+        renderAssetsGrid();
+      });
+
+      document.getElementById('feedTfFilter').addEventListener('change', (e) => {
+        appState.filters.feedTf = e.target.value;
+        renderAlertsFeed();
+      });
+
+      document.getElementById('btnClearFeed').addEventListener('click', () => {
+        appState.alerts = [];
+        renderAlertsFeed();
+      });
+
+      document.getElementById('btnToggleStream').addEventListener('click', () => {
+        appState.stream.running = !appState.stream.running;
+        if (appState.stream.running) {
+          document.getElementById('toggleStreamIcon').textContent = '⏸';
+          document.getElementById('toggleStreamLabel').textContent = 'Pausa Live';
+          setStreamBadge(
+            appState.stream.mode === 'ENDPOINT' ? 'BRIDGE MT5 / JSON ATTIVO' : 'SIMULAZIONE LIVE ATTIVA',
+            'EMERALD'
+          );
+        } else {
+          document.getElementById('toggleStreamIcon').textContent = '▶';
+          document.getElementById('toggleStreamLabel').textContent = 'Riprendi Live';
+          setStreamBadge('STREAM IN PAUSA', 'SLATE');
+        }
+      });
+
+      document.getElementById('btnSimulateBreakout').addEventListener('click', () => {
+        triggerSimulatedBreakout();
+      });
+
+      // Modale Dettaglio Asset
+      document.getElementById('btnCloseDetailModal').addEventListener('click', closeAssetDetail);
+      document.getElementById('assetDetailModal').addEventListener('click', (e) => {
+        if (e.target.id === 'assetDetailModal') closeAssetDetail();
+      });
+
+      document.querySelectorAll('.modal-tf-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          appState.modal.tf = btn.dataset.modalTf;
+          renderModalContent();
+        });
+      });
+
+      window.addEventListener('resize', () => {
+        if (appState.modal.symbol) {
+          renderModalContent();
+        }
+      });
+
+      // Modale Bridge / Webhook / Import JSON-CSV
+      document.getElementById('btnOpenBridgeModal').addEventListener('click', () => {
+        document.getElementById('bridgeModal').classList.remove('hidden');
+      });
+      document.getElementById('btnCloseBridgeModal').addEventListener('click', () => {
+        document.getElementById('bridgeModal').classList.add('hidden');
+      });
+      document.getElementById('bridgeModal').addEventListener('click', (e) => {
+        if (e.target.id === 'bridgeModal') {
+          document.getElementById('bridgeModal').classList.add('hidden');
+        }
+      });
+
+      document.getElementById('btnSaveBridgeSettings').addEventListener('click', () => {
+        appState.stream.mode = document.getElementById('bridgeModeSelect').value;
+        appState.stream.intervalSec = Math.max(2, Number(document.getElementById('bridgeIntervalInput').value) || 6);
+        appState.stream.endpointUrl = document.getElementById('bridgeUrlInput').value.trim();
+
+        restartLoop();
+        if (appState.stream.mode === 'ENDPOINT') {
+          pollExternalEndpoint();
+        } else {
+          setStreamBadge('SIMULAZIONE LIVE ATTIVA', 'EMERALD');
+        }
+        document.getElementById('bridgeModal').classList.add('hidden');
+      });
+
+      document.getElementById('bridgeFileInput').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          document.getElementById('bridgePayloadTextarea').value = String(reader.result || '');
+        };
+        reader.readAsText(file);
+      });
+
+      document.getElementById('btnApplyPayload').addEventListener('click', () => {
+        const raw = document.getElementById('bridgePayloadTextarea').value.trim();
+        const feedback = document.getElementById('bridgeFeedbackText');
+        if (!raw) return;
+
+        try {
+          if (raw.startsWith('{') || raw.startsWith('[')) {
+            const parsed = JSON.parse(raw);
+            const payload = Array.isArray(parsed) ? { alerts: parsed } : parsed;
+            ingestPayloadData(payload);
+            feedback.textContent = 'Snapshot JSON applicato con successo al radar.';
+          } else {
+            const alertsFromCsv = parseCsvToAlerts(raw);
+            ingestPayloadData({ alerts: alertsFromCsv });
+            feedback.textContent = `Importati ${alertsFromCsv.length} segnali da CSV.`;
+          }
+        } catch (err) {
+          feedback.textContent = `Errore nel formato dati: ${err.message}`;
+        }
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      appState.assets = buildInitialAssets();
+      appState.alerts = buildInitialAlerts();
+      bindEvents();
+      renderAll();
+      restartLoop();
+    });
+  </script>
+</body>
+</html>
